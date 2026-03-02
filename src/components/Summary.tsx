@@ -205,7 +205,7 @@ export default function Summary({ liked, total, onRestart }: Props) {
             whileTap={{ scale: 0.96 }}
           >
             <Share2 size={18} />
-            Share your result
+            Share the App
           </motion.button>
         )}
       </div>
