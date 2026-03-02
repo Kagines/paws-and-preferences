@@ -26,20 +26,31 @@ const STACK_CLASS: Record<number, string> = {
   2: "scale-[0.90] translate-y-8 z-[1] pointer-events-none",
 };
 
-const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
-  { cat, stackOffset, isTop, onSwipeLeft, onSwipeRight },
-  ref,
+function getFallbackUrl(cat: Cat, attempt: number): string {
+  const fallbacks = [
+    `https://cataas.com/cat?width=500&height=500&retry=${cat.id}&t=${Date.now()}`,
+    `https://cataas.com/cat/cute?width=500&height=500&retry2=${cat.id}`,
+  ];
+  return fallbacks[attempt] ?? fallbacks[fallbacks.length - 1];
+}
+
+// Inner component that gets fully remounted when cat changes via key prop
+// This avoids calling setState inside useEffect to reset image state
+function SwipeCardInner(
+  { cat, stackOffset, isTop, onSwipeLeft, onSwipeRight }: Props,
+  ref: React.ForwardedRef<SwipeCardHandle>,
 ) {
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgSrc, setImgSrc] = useState(cat.url);
-  const hasRetried = useRef(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const retryCount = useRef(0);
+  const MAX_RETRIES = 2;
 
   const { cardRef, onStart, onMove, onEnd } = useSwipe({
     onSwipeLeft,
     onSwipeRight,
   });
 
-  // Expose flyOut to parent so buttons can trigger an animated swipe
   useImperativeHandle(ref, () => ({
     flyOut(dir: "like" | "dislike") {
       const el = cardRef.current;
@@ -76,9 +87,11 @@ const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
   }, [isTop, onMove, onEnd, cardRef]);
 
   function handleError() {
-    if (!hasRetried.current) {
-      hasRetried.current = true;
-      setImgSrc(`https://cataas.com/cat?width=500&height=500&retry=${cat.id}`);
+    if (retryCount.current < MAX_RETRIES) {
+      retryCount.current += 1;
+      setImgSrc(getFallbackUrl(cat, retryCount.current - 1));
+    } else {
+      setLoadFailed(true);
     }
   }
 
@@ -110,13 +123,47 @@ const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
         NOPE
       </div>
 
-      {/* Image */}
+      {/* Image area */}
       <div className="relative w-full h-[380px] bg-gradient-to-br from-purple-100 to-pink-100">
-        {!imgLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-full h-full bg-gradient-to-br from-purple-100 to-pink-100 animate-pulse" />
+        {/* Shimmer skeleton */}
+        {!imgLoaded && !loadFailed && (
+          <div className="absolute inset-0 overflow-hidden">
+            <div className="w-full h-full bg-gradient-to-br from-purple-100 to-pink-50" />
+            <div
+              className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite]
+                bg-gradient-to-r from-transparent via-white/60 to-transparent"
+            />
           </div>
         )}
+
+        {/* Failed state */}
+        {loadFailed && (
+          <div
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3
+            bg-gradient-to-br from-purple-50 to-pink-50"
+          >
+            <div className="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center">
+              <svg
+                className="w-8 h-8 text-purple-300"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828
+                  0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+            </div>
+            <p className="text-sm text-purple-300 font-medium">
+              Image unavailable
+            </p>
+          </div>
+        )}
+
         <img
           src={imgSrc}
           alt={cat.name}
@@ -137,6 +184,9 @@ const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
       </div>
     </div>
   );
-});
+}
 
+// Wrap with forwardRef and export — key prop on this component in CardStack
+// will cause a full remount when the cat changes, resetting all state cleanly
+const SwipeCard = forwardRef<SwipeCardHandle, Props>(SwipeCardInner);
 export default SwipeCard;

@@ -8,7 +8,8 @@ import MatchOverlay from "./components/MatchOverlay";
 import { type SwipeCardHandle } from "./components/SwipeCard";
 import { useAppReducer } from "./hooks/useAppReducer";
 import { useHaptics } from "./hooks/useHaptics";
-import { TOTAL_CATS } from "./utils/cats";
+import { useImagePreloader } from "./hooks/useImagePreloader";
+import { TOTAL_CATS, preloadAllCats } from "./utils/cats";
 import type { SwipeDirection } from "./types";
 
 const MATCH_FLASH_MS = 800;
@@ -19,16 +20,20 @@ export default function App() {
   const topCardRef = useRef<SwipeCardHandle | null>(null);
   const [matchName, setMatchName] = useState<string | null>(null);
 
+  // Preload all images immediately when app mounts
+  useState(() => preloadAllCats(state.cats));
+
+  // Also preload the next 3 ahead of current position as user swipes
+  useImagePreloader(state.cats, state.current, 3);
+
   const swipe = useCallback(
     (dir: SwipeDirection) => {
       const cat = state.cats[state.current];
       if (!cat) return;
 
-      // Trigger fly-out animation on the card itself
       topCardRef.current?.flyOut(dir);
       vibrate(dir === "like" ? [10, 50, 10] : 8);
 
-      // Flash the match overlay on like
       if (dir === "like") {
         setMatchName(cat.name);
         setTimeout(() => setMatchName(null), MATCH_FLASH_MS);
@@ -73,18 +78,16 @@ export default function App() {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.3 }}
             >
-              {/* Header */}
               <header className="w-full flex items-center justify-between px-6 pt-5 pb-2">
-                <h1
+                <span
                   className="text-xl font-black bg-gradient-to-r from-pink-500 to-purple-500
-                  bg-clip-text text-transparent"
+                  bg-clip-text text-transparent tracking-tight"
                 >
-                  🐾 Paws &amp; Prefs
-                </h1>
+                  Paws &amp; Prefs
+                </span>
                 <ProgressBar current={state.current} total={TOTAL_CATS} />
               </header>
 
-              {/* Card stack */}
               <div className="flex-1 w-full px-4 flex items-center">
                 <CardStack
                   key={state.sessionKey}
@@ -95,12 +98,10 @@ export default function App() {
                 />
               </div>
 
-              {/* Swipe hint */}
-              <p className="text-xs text-gray-400 pb-1 select-none">
+              <p className="text-xs text-gray-400 pb-1 select-none tracking-wide">
                 ← pass &nbsp;·&nbsp; like →
               </p>
 
-              {/* Buttons */}
               <ActionButtons
                 onLike={() => swipe("like")}
                 onDislike={() => swipe("dislike")}

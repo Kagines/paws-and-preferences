@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { RefreshCw, Share2 } from "lucide-react";
+import { RefreshCw, Share2, Heart, X, PawPrint } from "lucide-react";
 import type { Cat } from "../types";
+import LikedImage from "./LikedImage";
 
 interface Props {
   liked: Cat[];
@@ -9,12 +10,18 @@ interface Props {
   onRestart: () => void;
 }
 
-function getPersonality(pct: number) {
+interface Personality {
+  emoji: string;
+  title: string;
+  sub: string;
+}
+
+function getPersonality(pct: number): Personality {
   if (pct >= 80)
     return {
       emoji: "😻",
       title: "Total Cat Person!",
-      sub: "You love almost every kitty you saw 🐾",
+      sub: "You love almost every kitty you saw",
     };
   if (pct >= 50)
     return {
@@ -50,6 +57,27 @@ const itemVariants = {
   },
 };
 
+const stats = (liked: number, total: number) => [
+  {
+    label: "Liked",
+    value: liked,
+    color: "text-emerald-500",
+    icon: <Heart size={13} className="text-emerald-500" />,
+  },
+  {
+    label: "Passed",
+    value: total - liked,
+    color: "text-rose-400",
+    icon: <X size={13} className="text-rose-400" />,
+  },
+  {
+    label: "Total",
+    value: total,
+    color: "text-purple-500",
+    icon: <PawPrint size={13} className="text-purple-500" />,
+  },
+];
+
 export default function Summary({ liked, total, onRestart }: Props) {
   const pct = Math.round((liked.length / total) * 100);
   const personality = useMemo(() => getPersonality(pct), [pct]);
@@ -58,7 +86,7 @@ export default function Summary({ liked, total, onRestart }: Props) {
   async function handleShare() {
     try {
       await navigator.share({
-        title: "Paws & Preferences 🐾",
+        title: "Paws & Preferences",
         text: `I liked ${liked.length}/${total} cats and got "${personality.title}" — what's your cat personality?`,
         url: window.location.href,
       });
@@ -100,21 +128,7 @@ export default function Summary({ liked, total, onRestart }: Props) {
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3 w-full mb-6">
-        {(
-          [
-            {
-              label: "❤️ Liked",
-              value: liked.length,
-              color: "text-emerald-500",
-            },
-            {
-              label: "😿 Passed",
-              value: total - liked.length,
-              color: "text-rose-400",
-            },
-            { label: "🐱 Total", value: total, color: "text-purple-500" },
-          ] as const
-        ).map(({ label, value, color }) => (
+        {stats(liked.length, total).map(({ label, value, color, icon }) => (
           <motion.div
             key={label}
             className="bg-white rounded-2xl p-4 text-center shadow"
@@ -125,7 +139,11 @@ export default function Summary({ liked, total, onRestart }: Props) {
             <div className={`text-4xl font-black leading-none ${color}`}>
               {value}
             </div>
-            <div className="text-xs text-gray-400 font-semibold mt-1">
+            <div
+              className="flex items-center justify-center gap-1
+              text-xs text-gray-400 font-semibold mt-1.5"
+            >
+              {icon}
               {label}
             </div>
           </motion.div>
@@ -135,8 +153,8 @@ export default function Summary({ liked, total, onRestart }: Props) {
       {/* Liked grid */}
       <p className="w-full text-base font-extrabold text-gray-800 mb-3 px-1">
         {liked.length > 0
-          ? `Cats you loved ❤️ (${liked.length})`
-          : "No liked cats 😿"}
+          ? `Cats you liked (${liked.length})`
+          : "No liked cats yet"}
       </p>
 
       {liked.length > 0 ? (
@@ -152,18 +170,14 @@ export default function Summary({ liked, total, onRestart }: Props) {
               variants={itemVariants}
               className="aspect-square rounded-2xl overflow-hidden bg-purple-100 shadow-sm"
             >
-              <img
-                src={cat.url}
-                alt={cat.name}
-                loading="lazy"
-                className="w-full h-full object-cover"
-              />
+              {/* LikedImage handles its own loading, shimmer and retry */}
+              <LikedImage cat={cat} />
             </motion.div>
           ))}
         </motion.div>
       ) : (
         <p className="text-gray-400 text-sm py-8 text-center">
-          Maybe next time! 🐾
+          Maybe next time
         </p>
       )}
 
@@ -178,7 +192,7 @@ export default function Summary({ liked, total, onRestart }: Props) {
           whileTap={{ scale: 0.96 }}
         >
           <RefreshCw size={18} />
-          Meet more cats!
+          Meet more cats
         </motion.button>
 
         {canShare && (
